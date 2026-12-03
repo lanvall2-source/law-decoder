@@ -41,12 +41,22 @@ export const metadata: Metadata = {
     url: SITE_URL,
     images: [
       {
-        url: `${SITE_URL}/icon.svg`,
-        width: 512,
-        height: 512,
+        url: `${SITE_URL}/og-image.png`,
+        width: 1200,
+        height: 630,
         alt: "계약서·생활법률 해독기",
       },
     ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "계약서·생활법률 해독기 | 전세·근로계약서 AI 검토 & 셀프 소장 도우미",
+    description:
+      "부동산 전세·월세 특약부터 근로계약서, 셀프 민사 소장 초안까지 로그인 없이 무료로 점검하세요.",
+    images: [`${SITE_URL}/og-image.png`],
+  },
+  alternates: {
+    canonical: "/",
   },
   robots: {
     index: true,
@@ -64,6 +74,48 @@ export const metadata: Metadata = {
   },
 };
 
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      name: "계약서·생활법률 해독기",
+      url: SITE_URL,
+      image: `${SITE_URL}/og-image.png`,
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: "All",
+      description:
+        "회원가입 없이 바로 쓰는 전세·월세 계약서 독소조항 AI 점검, 근로계약서 불공정 약관 검토, 법제처 법률용어 쉬운 3줄 번역, 셀프 민사 소장 초안 작성 도우미.",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "KRW",
+      },
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "전세·월세 계약서 독소조항 점검 시 회원가입이 필요한가요?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "아니요, 별도 회원가입이나 로그인 없이 바로 전세·월세 특약, 근로계약서 약관 점검, 법률용어 쉬운 번역 및 셀프 소장·내용증명 초안 기능을 무료로 이용하실 수 있습니다.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "어려운 법령·계약서 용어도 쉽게 풀어서 설명해 주나요?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "네, 법제처 법령 정보 기반의 생활법률·부동산 용어(대항력, 확정일자, 근저당권, 최우선변제권 등)를 핵심 요약 3줄 번역으로 누구나 이해하기 쉽게 풀어드립니다.",
+          },
+        },
+      ],
+    },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -77,6 +129,10 @@ export default function RootLayout({
           as="style"
           crossOrigin="anonymous"
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
         />
       </head>
       <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
