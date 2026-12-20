@@ -1,0 +1,22 @@
+# 계약서·생활법률 해독기 (Law Decoder)
+
+> 전세·월세·근로·프리랜서 계약서의 독소조항을 AI로 쉽고 빠르게 점검하고, 생활법률 용어 해설과 셀프 내용증명·소장 작성 가이드를 제공하는 무료 웹 서비스입니다.
+
+## 주요 기능
+- 전세·월세 임대차 계약서 및 근로·프리랜서 계약서 AI 위험조항·누락 특약 검토
+- 어려운 법률·계약 용어 쉬운 한국어 사전 및 사례 해설
+- 셀프 내용증명·소액 소장 작성 도우미 체크리스트
+
+## 핵심 페이지
+- [홈](https://law-decoder.vercel.app/): 서비스 소개 및 빠른 시작
+- [계약서 AI 검토](https://law-decoder.vercel.app/review): 계약서 독소조항·특약 점검
+- [생활법률 용어 사전](https://law-decoder.vercel.app/terms): 필수 법률 용어 해설
+- [셀프 소장·내용증명](https://law-decoder.vercel.app/lawsuit): 작성 가이드 및 절차 체크
+- [생활법률 가이드](https://law-decoder.vercel.app/guides): 전세사기·임대차·근로 실무 안내
+- [문의하기](https://law-decoder.vercel.app/contact): 서비스 문의 및 제휴·오류 제보
+
+## 운영사 및 문의
+- 운영사: 트리니티 (사업자등록번호 412-11-52425, 대표 김성우)
+- 문의 이메일: lanvall2@gmail.com
+- 웹사이트: https://law-decoder.vercel.app/
+- 면책: 본 서비스는 정보 제공 및 사전 점검 목적이며, 법률 자문을 대체하지 않습니다.
