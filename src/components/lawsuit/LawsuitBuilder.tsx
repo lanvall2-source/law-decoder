@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   FileText,
   Copy,
@@ -13,11 +14,15 @@ import {
   ArrowRight,
   ArrowLeft,
   ShieldCheck,
+  FileSearch,
+  Mail,
+  ExternalLink,
 } from "lucide-react";
 import type { LawsuitCaseType, LawsuitDraftInput, LawsuitDraftOutput } from "@/types/legal";
 import { useLegalStorage } from "@/lib/storage";
 import { AdSlot } from "@/components/common/AdSlot";
 import { LegalDisclaimer } from "@/components/common/LegalDisclaimer";
+import { trackLawEvent } from "@/components/common/GoogleAnalytics";
 
 const CASE_TYPES: { id: LawsuitCaseType; label: string; desc: string }[] = [
   { id: "deposit", label: "보증금 반환", desc: "전세·월세 만기 후 집주인이 보증금을 안 돌려줄 때" },
@@ -44,6 +49,15 @@ export function LawsuitBuilder() {
 
   const { lawsuitDrafts, addLawsuitDraft } = useLegalStorage();
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const qType = params.get("caseType");
+    if (qType && CASE_TYPES.some((c) => c.id === qType)) {
+      setForm((prev) => ({ ...prev, caseType: qType as LawsuitCaseType }));
+    }
+  }, []);
+
   const handleGenerate = async () => {
     if (form.factsChronology.trim().length < 10) {
       setError("언제, 무슨 일이 있었는지 사실관계를 10자 이상 입력해 주세요.");
@@ -63,6 +77,7 @@ export function LawsuitBuilder() {
       } else {
         setOutput(data);
         addLawsuitDraft(data);
+        trackLawEvent("lawsuit_draft_complete", { case_type: form.caseType });
       }
     } catch {
       setError("네트워크 연결 상태를 확인해 주세요.");
@@ -340,6 +355,36 @@ ${doc.evidenceChecklist.map((e) => `- ${e}`).join("\n")}
       {/* 생성된 소장 초안 결과 */}
       {output && (
         <div className="space-y-5 ">
+          {/* 접수 및 다음 단계 안내 */}
+          <div className="print:hidden rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-3">
+            <h3 className="text-sm font-bold text-slate-900">접수 및 다음 단계 안내</h3>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <a
+                href="https://ecfs.scourt.go.kr"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 px-4 py-2.5 text-xs font-bold text-white transition-colors"
+              >
+                <span>대법원 전자소송 바로가기</span>
+                <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
+              </a>
+              <Link
+                href="/review"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-800 transition-colors"
+              >
+                <FileSearch className="w-3.5 h-3.5" />
+                <span>계약서 독소조항 먼저 점검하기</span>
+              </Link>
+              <Link
+                href={`/contact?category=${encodeURIComponent("제휴·협업 문의")}`}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-800 transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>기능 제안·제휴 문의하기</span>
+              </Link>
+            </div>
+          </div>
+
           <LegalDisclaimer />
 
           <div className="print:hidden flex flex-wrap items-center justify-between gap-2 bg-white p-4 rounded-2xl border border-slate-200">
@@ -431,6 +476,36 @@ ${doc.evidenceChecklist.map((e) => `- ${e}`).join("\n")}
                 </ul>
               </div>
             )}
+          </div>
+
+          {/* 접수 및 다음 단계 안내 */}
+          <div className="print:hidden rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-3">
+            <h3 className="text-sm font-bold text-slate-900">접수 및 다음 단계 안내</h3>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <a
+                href="https://ecfs.scourt.go.kr"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 px-4 py-2.5 text-xs font-bold text-white transition-colors"
+              >
+                <span>대법원 전자소송 바로가기</span>
+                <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
+              </a>
+              <Link
+                href="/review"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-800 transition-colors"
+              >
+                <FileSearch className="w-3.5 h-3.5" />
+                <span>계약서 독소조항 먼저 점검하기</span>
+              </Link>
+              <Link
+                href={`/contact?category=${encodeURIComponent("제휴·협업 문의")}`}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-800 transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>기능 제안·제휴 문의하기</span>
+              </Link>
+            </div>
           </div>
 
           <LegalDisclaimer />

@@ -1,28 +1,53 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
 interface AdSlotProps {
   slotId?: string;
   format?: "banner" | "rectangle";
   label?: string;
 }
 
+const ADSENSE_CLIENT = "ca-pub-6673811107062081";
+
 export function AdSlot({
-  slotId = "default-slot",
+  slotId,
   format = "banner",
-  label = "AD · 스폰서 배너 영역",
+  label = "AD",
 }: AdSlotProps) {
-  const minHeightClass = format === "rectangle" ? "min-h-[250px]" : "min-h-[100px]";
+  const pushedRef = useRef(false);
+  const envSlot = process.env.NEXT_PUBLIC_ADSENSE_SLOT;
+  const resolvedSlot = envSlot && /^\d+$/.test(envSlot) ? envSlot : undefined;
+  const minHeight = format === "rectangle" ? "250px" : "90px";
+
+  useEffect(() => {
+    if (pushedRef.current || typeof window === "undefined") return;
+    pushedRef.current = true;
+    try {
+      const win = window as unknown as { adsbygoogle?: Array<Record<string, unknown>> };
+      (win.adsbygoogle = win.adsbygoogle || []).push({});
+    } catch {
+      // AdSense script may be blocked or still loading.
+    }
+  }, []);
 
   return (
     <aside
-      aria-label="광고 영역"
-      data-ad-slot={slotId}
-      className={`print:hidden w-full ${minHeightClass} rounded-xl border border-dashed border-slate-300 bg-slate-50/80 flex flex-col items-center justify-center p-4 text-center`}
+      aria-label="광고"
+      data-ad-slot={slotId || resolvedSlot || "auto"}
+      className="print:hidden w-full overflow-hidden rounded-xl border border-slate-200/70 bg-slate-50/40 px-2 py-2 text-center"
     >
-      <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+      <span className="block text-[10px] font-medium tracking-wider text-slate-400 uppercase mb-1">
         {label}
       </span>
-      <span className="text-[11px] text-slate-400 mt-1">
-        CLS 레이아웃 시프트 방지 고정 높이 ({format === "rectangle" ? "250px+" : "100px+"})
-      </span>
+      <ins
+        className="adsbygoogle block"
+        style={{ display: "block", minHeight }}
+        data-ad-client={ADSENSE_CLIENT}
+        {...(resolvedSlot ? { "data-ad-slot": resolvedSlot } : {})}
+        data-ad-format={format === "rectangle" ? "rectangle" : "auto"}
+        data-full-width-responsive="true"
+      />
     </aside>
   );
 }

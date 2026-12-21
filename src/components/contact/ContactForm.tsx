@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Mail,
   Send,
@@ -11,6 +11,7 @@ import {
   ExternalLink,
   ShieldAlert,
 } from "lucide-react";
+import { trackLawEvent } from "@/components/common/GoogleAnalytics";
 
 const CONTACT_EMAIL = "lanvall2@gmail.com";
 const CATEGORIES = [
@@ -43,6 +44,19 @@ export function ContactForm() {
   const [submitted, setSubmitted] = useState<SubmittedResult | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedDraft, setCopiedDraft] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const qCat = params.get("category");
+    const qMsg = params.get("message");
+    if (qCat && CATEGORIES.includes(qCat)) {
+      setCategory(qCat);
+    }
+    if (qMsg && qMsg.trim().length > 0) {
+      setMessage((prev) => (prev.trim().length === 0 ? qMsg : prev));
+    }
+  }, []);
 
   const buildPlainBody = (opts: {
     category: string;
@@ -161,6 +175,11 @@ export function ContactForm() {
         recipient: String(data.recipient || CONTACT_EMAIL),
         mailtoHref: buildMailtoHref(draftOpts),
         plainBody: buildPlainBody(draftOpts),
+      });
+
+      trackLawEvent("contact_submit", {
+        category,
+        email_sent: Boolean(data.emailSent),
       });
 
       setName("");

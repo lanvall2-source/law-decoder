@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   FileSearch,
   AlertTriangle,
@@ -12,6 +13,11 @@ import {
   Loader2,
   History,
   BookOpen,
+  Printer,
+  ArrowRight,
+  Scale,
+  Mail,
+  ExternalLink,
 } from "lucide-react";
 import type { ContractCategory, ContractReviewResult, RiskLevel } from "@/types/legal";
 import { SAMPLE_CONTRACTS } from "@/data/samples";
@@ -19,6 +25,7 @@ import { useLegalStorage } from "@/lib/storage";
 import { AdSlot } from "@/components/common/AdSlot";
 import { LegalDisclaimer } from "@/components/common/LegalDisclaimer";
 import { TermBottomSheet } from "@/components/terms/TermBottomSheet";
+import { trackLawEvent } from "@/components/common/GoogleAnalytics";
 
 const CATEGORIES: { id: ContractCategory; label: string }[] = [
   { id: "lease", label: "전세·월세 계약서" },
@@ -82,6 +89,11 @@ export function ContractReviewer() {
       } else {
         setResult(data);
         addReview(data);
+        trackLawEvent("contract_review_complete", {
+          category,
+          overall_risk: data.overallRisk,
+          risk_score: data.riskScore,
+        });
       }
     } catch {
       setError("네트워크 연결 상태를 확인한 후 다시 시도해 주세요.");
@@ -95,6 +107,32 @@ export function ContractReviewer() {
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
+
+  const handleCopyReport = () => {
+    if (!result) return;
+    const reportText = [
+      `[계약서·생활법률 해독기 점검 리포트]`,
+      `유형: ${CATEGORIES.find((c) => c.id === result.category)?.label || result.category}`,
+      `종합 판정: ${RISK_BADGE[result.overallRisk].label} (위험지수 ${result.riskScore}/100점)`,
+      `요약: ${result.summary}`,
+      "",
+      "[상세 조항 점검 및 수정 제안]",
+      ...result.clauses.map(
+        (c, i) =>
+          `${i + 1}. ${c.title} [${RISK_BADGE[c.riskLevel].label}]\n- 원문: ${c.originalClause}\n- 이유: ${c.reason}\n- 수정 제안: ${c.suggestedRevision}`
+      ),
+      "",
+      "[서명 전 체크리스트]",
+      ...result.actionChecklist.map((item) => `- ${item}`),
+      "",
+      "※ 본 결과는 참고용 정보이며 법적 효력이나 변호사 자문을 대신하지 않습니다.",
+    ].join("\n");
+    handleCopyText("full-report", reportText);
+    trackLawEvent("contract_report_copy", { category: result.category });
+  };
+
+  const mappedLawsuitCase =
+    category === "lease" ? "deposit" : category === "labor" ? "wage" : "other";
 
   return (
     <div className="space-y-6">
@@ -180,6 +218,34 @@ export function ContractReviewer() {
       {result && (
         <div className="space-y-5 ">
           <LegalDisclaimer />
+
+          <div className="print:hidden flex flex-wrap items-center justify-between gap-2 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+            <span className="text-xs font-semibold text-slate-600">
+              점검 결과 보관 · 공유
+            </span>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleCopyReport}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {copiedId === "full-report" ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                <span>{copiedId === "full-report" ? "리포트 복사됨" : "전체 리포트 복사"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-3.5 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>인쇄 / PDF 저장</span>
+              </button>
+            </div>
+          </div>
 
           <AdSlot slotId="review-result-top" format="banner" />
 
@@ -323,6 +389,68 @@ export function ContractReviewer() {
               </ul>
             </div>
           )}
+
+          {/* 다음 단계 바로가기 (전환 퍼널) */}
+          <div className="print:hidden rounded-2xl border-2 border-slate-900/10 bg-gradient-to-br from-slate-50 via-white to-amber-50/40 p-5 sm:p-6 space-y-4 shadow-xs">
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">
+                <Scale className="w-3 h-3" />
+                <span>다음 단계 바로가기</span>
+              </span>
+              <h3 className="text-base font-bold text-slate-900">
+                분쟁이 우려된다면 셀프 소장·내용증명 초안을 바로 준비해 보세요
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                방금 점검한 계약 유형에 맞춰 청구취지·청구원인·증거 체크리스트를 자동으로 구조화할 수 있습니다.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <Link
+                href={`/lawsuit?caseType=${mappedLawsuitCase}`}
+                onClick={() =>
+                  trackLawEvent("result_cta_click", {
+                    source: "review_result",
+                    target: "lawsuit",
+                    category,
+                  })
+                }
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 px-4 py-3 text-xs sm:text-sm font-bold text-white transition-colors"
+              >
+                <span>분쟁 대비 셀프 소장·내용증명 초안 바로 만들기</span>
+                <ArrowRight className="w-4 h-4 text-amber-400 shrink-0" />
+              </Link>
+              <Link
+                href="/guides"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-3 text-xs font-bold text-slate-800 transition-colors"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>실전 대응 가이드 보기</span>
+              </Link>
+              <Link
+                href={`/contact?category=${encodeURIComponent("계약서 해독·기능 문의")}&message=${encodeURIComponent(`[계약서 점검 결과 관련 문의]\n• 유형: ${category}\n• 위험지수: ${result.riskScore}점\n• 문의 내용: `)}`}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-3 text-xs font-bold text-slate-800 transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>기능 개선·협업 제휴 문의</span>
+              </Link>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-3 border-t border-slate-200/70 text-[11px] text-slate-500">
+              <span className="font-semibold text-slate-700">공공 무료 법률지원 안내:</span>
+              <a
+                href="https://www.klac.or.kr"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 hover:text-slate-900 underline"
+              >
+                <span>대한법률구조공단 (국번없이 132)</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <span>고용노동부 고객상담센터 (1350)</span>
+              <span>주택임대차분쟁조정위원회</span>
+            </div>
+          </div>
 
           <AdSlot slotId="review-result-bottom" format="banner" />
           <LegalDisclaimer />
