@@ -25,6 +25,25 @@ const INQUIRIES_TABLE_COLUMNS = [
   { id: "createdAt", type: "Text", label: "접수일시" },
 ];
 
+function escapeHtml(value: string): string {
+  return String(value).replace(/[&<>"']/g, (ch) => {
+    switch (ch) {
+      case "&":
+        return "&amp;";
+      case "<":
+        return "&lt;";
+      case ">":
+        return "&gt;";
+      case '"':
+        return "&quot;";
+      case "'":
+        return "&#39;";
+      default:
+        return ch;
+    }
+  });
+}
+
 async function gristRequest(
   baseUrl: string,
   apiKey: string,
@@ -99,6 +118,7 @@ export async function POST(req: NextRequest) {
 
   // Step A: Resend REST API 이메일 발송
   let emailSent = false;
+  let autoReplySent = false;
   let emailId: string | undefined;
   let emailError: string | undefined;
 
@@ -132,6 +152,43 @@ export async function POST(req: NextRequest) {
       }
     } catch (err) {
       emailError = err instanceof Error ? err.message : "Resend request failed";
+    }
+
+    // 자체 도메인 발신 주소(RESEND_FROM_EMAIL)가 설정된 경우에만 고객 접수 확인 자동 회신 발송
+    if (
+      emailSent &&
+      fromEmail &&
+      !fromEmail.toLowerCase().includes("onboarding@resend.dev") &&
+      inquiry.email.toLowerCase() !== adminEmail.toLowerCase()
+    ) {
+      try {
+        const autoRes = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [inquiry.email],
+            reply_to: adminEmail,
+            subject: `[${SERVICE_NAME}] 문의가 정상 접수되었습니다 (${inquiry.inquiryId})`,
+            html: `<div style="font-family:Pretendard,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">
+              <h2 style="margin:0 0 12px;font-size:18px;">문의가 정상적으로 접수되었습니다</h2>
+              <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">안녕하세요, <strong>${escapeHtml(inquiry.name)}</strong>님.<br/>${escapeHtml(SERVICE_NAME)}에 남겨주신 문의를 잘 받았습니다. 확인 후 영업일 기준 빠르게 회신드리겠습니다.</p>
+              <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.6;">
+                <div><strong>접수번호:</strong> ${escapeHtml(inquiry.inquiryId)}</div>
+                <div><strong>문의 유형:</strong> ${escapeHtml(inquiry.category)}</div>
+              </div>
+              <p style="margin:16px 0 0;font-size:12px;color:#64748b;">추가 문의가 있으시면 이 메일에 바로 회신해 주세요. (${escapeHtml(adminEmail)})</p>
+            </div>`,
+            text: `안녕하세요, ${inquiry.name}님.\n${SERVICE_NAME}에 남겨주신 문의가 정상 접수되었습니다.\n\n- 접수번호: ${inquiry.inquiryId}\n- 문의 유형: ${inquiry.category}\n\n확인 후 빠르게 회신드리겠습니다.\n회신 문의: ${adminEmail}`,
+          }),
+        });
+        autoReplySent = autoRes.ok;
+      } catch {
+        autoReplySent = false;
+      }
     }
   } else {
     emailError = "RESEND_API_KEY_NOT_CONFIGURED";
@@ -203,6 +260,7 @@ export async function POST(req: NextRequest) {
         success: true,
         inquiryId,
         emailSent: true,
+        autoReplySent,
         emailId,
         savedToCrm,
         recipient: adminEmail,
