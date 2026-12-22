@@ -54,6 +54,14 @@ export function useLegalStorage() {
     persist(next);
   };
 
+  const removeReview = (id: string) => {
+    const next = {
+      ...state,
+      recentReviews: state.recentReviews.filter((r) => r.id !== id),
+    };
+    persist(next);
+  };
+
   const toggleSaveTerm = (slug: string) => {
     const exists = state.savedTerms.includes(slug);
     const next = {
@@ -73,13 +81,23 @@ export function useLegalStorage() {
     persist(next);
   };
 
+  const removeLawsuitDraft = (id: string) => {
+    const next = {
+      ...state,
+      lawsuitDrafts: state.lawsuitDrafts.filter((d) => d.id !== id),
+    };
+    persist(next);
+  };
+
   return {
     hydrated,
     recentReviews: state.recentReviews,
     savedTerms: state.savedTerms,
     lawsuitDrafts: state.lawsuitDrafts,
     addReview,
+    removeReview,
     toggleSaveTerm,
     addLawsuitDraft,
+    removeLawsuitDraft,
   };
 }

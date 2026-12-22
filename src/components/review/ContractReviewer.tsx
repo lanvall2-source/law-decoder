@@ -18,6 +18,9 @@ import {
   Scale,
   Mail,
   ExternalLink,
+  Upload,
+  Trash2,
+  X,
 } from "lucide-react";
 import type { ContractCategory, ContractReviewResult, RiskLevel } from "@/types/legal";
 import { SAMPLE_CONTRACTS } from "@/data/samples";
@@ -66,7 +69,24 @@ export function ContractReviewer() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedTerm, setSelectedTerm] = useState<string | null>(null);
 
-  const { recentReviews, addReview } = useLegalStorage();
+  const { recentReviews, addReview, removeReview } = useLegalStorage();
+
+  const handleLoadTxtFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = "";
+    if (!file) return;
+    if (file.size > 200 * 1024) {
+      setError("200KB 이하의 텍스트(.txt) 파일을 선택해 주세요.");
+      return;
+    }
+    try {
+      const content = await file.text();
+      setText(content);
+      setError(null);
+    } catch {
+      setError("파일을 읽지 못했습니다. UTF-8 텍스트 파일인지 확인해 주세요.");
+    }
+  };
 
   const handleAnalyze = async () => {
     if (text.trim().length < 10) {
@@ -158,17 +178,42 @@ export function ContractReviewer() {
           <label htmlFor="contract-input" className="text-xs font-bold text-slate-700">
             계약서 조항 또는 특약사항 붙여넣기
           </label>
-          <button
-            type="button"
-            onClick={() => {
-              setText(SAMPLE_CONTRACTS[category].text);
-              setError(null);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold transition-colors cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-            <span>{SAMPLE_CONTRACTS[category].label} 채우기</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              <span>.txt 불러오기</span>
+              <input
+                type="file"
+                accept=".txt,text/plain"
+                className="sr-only"
+                onChange={handleLoadTxtFile}
+              />
+            </label>
+            {text.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setText("");
+                  setError(null);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-bold cursor-pointer"
+                title="입력 내용 지우기"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setText(SAMPLE_CONTRACTS[category].text);
+                setError(null);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+              <span>{SAMPLE_CONTRACTS[category].label} 채우기</span>
+            </button>
+          </div>
         </div>
 
         <textarea
@@ -179,6 +224,10 @@ export function ContractReviewer() {
           placeholder="예: 임차인은 퇴거 시 집안의 모든 벽지와 장판을 완벽히 원상복구한다..."
           className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-3.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F172A] leading-relaxed"
         />
+        <div className="flex items-center justify-between text-[11px] text-slate-400">
+          <span>입력된 텍스트는 분석 후 서버에 저장되지 않습니다.</span>
+          <span className="font-mono">{text.length.toLocaleString()}자</span>
+        </div>
 
         {error && (
           <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2">
@@ -465,14 +514,16 @@ export function ContractReviewer() {
             <span>이 브라우저에 임시 저장된 최근 검토 기록 ({recentReviews.length}건)</span>
           </div>
           <div className="space-y-2">
-            {recentReviews.slice(0, 3).map((rev) => (
-              <button
+            {recentReviews.slice(0, 5).map((rev) => (
+              <div
                 key={rev.id}
-                type="button"
-                onClick={() => setResult(rev)}
-                className="w-full text-left p-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                className="w-full p-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors flex items-center justify-between gap-3"
               >
-                <div className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setResult(rev)}
+                  className="min-w-0 flex-1 text-left cursor-pointer"
+                >
                   <span className="text-[11px] font-bold text-slate-500">
                     {rev.category === "lease"
                       ? "전세·월세"
@@ -482,9 +533,25 @@ export function ContractReviewer() {
                     · {new Date(rev.createdAt).toLocaleDateString("ko-KR")}
                   </span>
                   <p className="text-xs font-bold text-slate-800 truncate">{rev.summary}</p>
+                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setResult(rev)}
+                    className="text-[11px] font-bold text-blue-700 cursor-pointer"
+                  >
+                    다시 보기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeReview(rev.id)}
+                    aria-label="검토 기록 삭제"
+                    className="p-1 rounded hover:bg-rose-100 text-rose-500 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <span className="text-[11px] font-bold text-blue-700 shrink-0">다시 보기</span>
-              </button>
+              </div>
             ))}
           </div>
         </div>

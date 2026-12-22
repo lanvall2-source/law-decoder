@@ -17,9 +17,18 @@ import {
   FileSearch,
   Mail,
   ExternalLink,
+  Calculator,
+  FileDown,
 } from "lucide-react";
 import type { LawsuitCaseType, LawsuitDraftInput, LawsuitDraftOutput } from "@/types/legal";
 import { useLegalStorage } from "@/lib/storage";
+import {
+  buildLawsuitDocHtml,
+  calculateCivilCourtFees,
+  formatTodayKoreanDate,
+  getCaseSample,
+  parseClaimAmountWon,
+} from "@/lib/courtFee";
 import { AdSlot } from "@/components/common/AdSlot";
 import { LegalDisclaimer } from "@/components/common/LegalDisclaimer";
 import { trackLawEvent } from "@/components/common/GoogleAnalytics";
@@ -39,7 +48,7 @@ export function LawsuitBuilder() {
     plaintiffName: "홍길동(가명)",
     defendantName: "김철수(가명)",
     claimAmount: "금 50,000,000원",
-    incidentDate: "2026년 10월 31일",
+    incidentDate: formatTodayKoreanDate(),
     factsChronology: "",
   });
   const [loading, setLoading] = useState(false);
@@ -121,6 +130,23 @@ ${doc.evidenceChecklist.map((e) => `- ${e}`).join("\n")}
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
+
+  const handleDownloadDoc = () => {
+    if (!output) return;
+    const html = buildLawsuitDocHtml(output, form);
+    const blob = new Blob(["\uFEFF", html], { type: "application/msword;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `소장초안_${output.caseType}_${new Date().toISOString().slice(0, 10)}.doc`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    trackLawEvent("lawsuit_download_doc", { case_type: output.caseType });
+  };
+
+  const courtFee = calculateCivilCourtFees(parseClaimAmountWon(form.claimAmount));
 
   return (
     <div className="space-y-6">
@@ -291,16 +317,18 @@ ${doc.evidenceChecklist.map((e) => `- ${e}`).join("\n")}
                   </label>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const sample = getCaseSample(form.caseType);
                       setForm({
                         ...form,
-                        factsChronology:
-                          "2024년 10월 31일 보증금 5,000만 원에 2년 임대차 계약을 체결하고 전입신고 및 확정일자를 받았습니다. 2026년 8월 계약 갱신 거절 의사를 문자로 명확히 통보하였으나, 만기일인 2026년 10월 31일이 지나도 임대인이 다음 세입자가 구해지지 않았다며 보증금을 돌려주지 않고 있습니다.",
-                      })
-                    }
+                        claimAmount: sample.claimAmount,
+                        incidentDate: sample.incidentDate,
+                        factsChronology: sample.facts,
+                      });
+                    }}
                     className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200 cursor-pointer"
                   >
-                    예시 문구 채우기
+                    {CASE_TYPES.find((c) => c.id === form.caseType)?.label} 예시 채우기
                   </button>
                 </div>
                 <textarea
@@ -311,6 +339,27 @@ ${doc.evidenceChecklist.map((e) => `- ${e}`).join("\n")}
                   className="w-full rounded-xl border border-slate-300 p-3.5 text-sm leading-relaxed"
                 />
               </div>
+
+              {courtFee.claimAmountWon > 0 && (
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-800 inline-flex items-center gap-1.5">
+                      <Calculator className="w-3.5 h-3.5 text-blue-600" />
+                      <span>예상 1심 전자소송 비용 ({courtFee.caseTier})</span>
+                    </span>
+                    <span className="font-black text-slate-900 font-mono">
+                      약 {courtFee.totalElectronicFee.toLocaleString("ko-KR")}원
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-600 flex flex-wrap gap-x-3 gap-y-0.5">
+                    <span>전자 인지대(10% 감면): {courtFee.electronicStampFee.toLocaleString("ko-KR")}원</span>
+                    <span>예상 송달료({courtFee.partyCount}인×{courtFee.rounds}회): {courtFee.serviceFee.toLocaleString("ko-KR")}원</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    ※ 민사소송 등 인지법 기준 참고용 추정치이며, 실제 접수 시 대법원 전자소송 납부 금액과 차이가 있을 수 있습니다.
+                  </p>
+                </div>
+              )}
 
               {error && (
                 <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2">
@@ -403,6 +452,15 @@ ${doc.evidenceChecklist.map((e) => `- ${e}`).join("\n")}
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? "전체 복사됨" : "전체 복사"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadDoc}
+                className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                title="MS Word 또는 한글(HWP)에서 바로 편집 가능한 .doc 파일 저장"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                <span>Word (.doc) 저장</span>
               </button>
               <button
                 type="button"
